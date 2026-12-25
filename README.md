@@ -1,22 +1,27 @@
 # Navop JavaScript packages
 
-This repository publishes three focused packages for integrating with a running [Navop](https://github.com/feigeCode/navop) desktop application:
+This repository publishes focused packages for integrating with Navop, either through a running desktop application or through the standalone headless `navop-server` process:
 
 | Package | Role | Executable |
 | --- | --- | --- |
 | `@navop/client` | Shared discovery and authenticated MCP transport | none |
 | `@navop/cli` | Terminal commands and bundled Agent Skill | `navop` |
-| `@navop/mcp` | MCP stdio bridge | `mcp`, `navop-mcp` |
+| `@navop/mcp` | MCP stdio bridge for the desktop runtime | `mcp`, `navop-mcp` |
+| `@navop/mcp-server` | Standalone MCP server launcher and platform binaries | `navop-server` |
 
-There is no compatibility burden from the former combined package in this baseline release. Keep the layers separate: use the CLI/Skill when an AI Agent should operate Navop through terminal commands, and use the MCP package when an MCP client needs a stdio bridge.
+The first three packages keep their own synchronized release line. `@navop/mcp-server` follows the Rust `navop-server` version independently, with exact-version platform packages. Keep the layers separate: use the CLI/Skill for terminal-driven Agents, the MCP bridge for the desktop runtime, and the server package when no desktop process is required.
 
 ## Requirements
+
+For `@navop/client`, `@navop/cli`, and `@navop/mcp`:
 
 - Node.js 20 or newer.
 - A running Navop desktop application.
 - **Settings > General > MCP > MCP Server** enabled in Navop.
 - The required groups enabled under **Settings > General > Tool Exposure**.
 - Any connection or terminal session required by the selected operation opened in Navop.
+
+`@navop/mcp-server` requires only Node.js and access to a compatible saved or newly initialized Navop profile; it does not require a desktop process.
 
 ## CLI and Skill
 
@@ -61,6 +66,21 @@ navop --version
 npm update -g @navop/cli
 navop status --json
 ```
+
+## Standalone MCP server
+
+Use `@navop/mcp-server` when the MCP client should start the Rust headless host directly instead of connecting to a running desktop application. Replace `<version>` with an exact published version:
+
+```bash
+npm install -g @navop/mcp-server@<version>
+navop-server init
+navop-server connections import ./connection.json
+navop-server
+```
+
+With no arguments the launcher runs `navop-server mcp --stdio`; other arguments are forwarded unchanged. It uses the normal Navop profile unless `NAVOP_DATA_DIR` or `--data-dir` explicitly selects another one. Set `NAVOP_MASTER_KEY_FILE` for unattended initialization or use a desktop profile with a compatible remembered key.
+
+The package installs only the platform binary matching the current OS and CPU through `optionalDependencies`. There is no postinstall download and no desktop bridge. See `packages/mcp-server/README.md` for client configuration, profile compatibility, permissions, and release instructions.
 
 ## MCP bridge
 
