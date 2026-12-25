@@ -21,7 +21,7 @@ The npm package contains only the Node launcher and its small resolver/run helpe
 - Child exit codes and terminating signals are propagated to the caller.
 - For local development or testing only, set `NAVOP_MCP_SERVER_BINARY` to an explicit `navop-server` binary path. Production installs resolve the platform package from `optionalDependencies`.
 
-The package also exports `resolveServerBinary` and `runServer` from its entry point for future server backends.
+The package also exports `resolveServerBinary` and `runServer` for future server backends. The existing `navop` CLI and `@navop/mcp` bridge support `--backend auto|desktop|server`: auto prefers a live desktop endpoint and otherwise starts this server on demand; explicit server mode uses stdio without discovery or a persistent process.
 
 ## Profile and secret key
 

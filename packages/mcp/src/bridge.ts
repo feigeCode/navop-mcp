@@ -2,13 +2,64 @@ import type { Readable, Writable } from "node:stream";
 
 import {
   connectRuntimeSocket,
+  createProcessStream,
   NavopError,
   readDiscovery,
+  resolveDiscoveryPath,
+  resolveServerCommand,
   type DiscoveryDocument,
 } from "@navop/client";
 
 const CONNECTION_ATTEMPTS = 5;
 const CONNECTION_RETRY_DELAY_MS = 75;
+const SERVER_ARGS = ["mcp", "--stdio"] as const;
+
+export type BridgeBackend = "auto" | "desktop" | "server";
+
+export interface BridgeOptions {
+  backend?: BridgeBackend;
+  discoveryPath?: string;
+}
+
+export async function runBridgeForBackend(
+  options: BridgeOptions = {},
+  input: Readable = process.stdin,
+  output: Writable = process.stdout,
+): Promise<void> {
+  const backend = options.backend ?? "auto";
+  if (backend === "server") {
+    await runBridgeFromServer(undefined, input, output);
+    return;
+  }
+  const discoveryPath = await resolveDiscoveryPath(options.discoveryPath);
+  if (backend === "desktop") {
+    await runBridgeFromDiscovery(discoveryPath, input, output);
+    return;
+  }
+  try {
+    await runBridgeFromDiscovery(discoveryPath, input, output);
+  } catch (error) {
+    if (!(error instanceof NavopError) || error.code !== "runtime_unavailable") throw error;
+    await startFallbackServer(error, input, output);
+  }
+}
+
+export async function runBridgeFromServer(
+  command: string | undefined = undefined,
+  input: Readable = process.stdin,
+  output: Writable = process.stdout,
+): Promise<void> {
+  const binary = command ?? await resolveServerCommand(process.env);
+  const processStream = createProcessStream(binary, { args: [...SERVER_ARGS], env: process.env });
+  try {
+    await pipeBridge(processStream.stream, input, output, processStream.terminate);
+  } catch (error) {
+    if (error instanceof NavopError) throw error;
+    throw serverStartupError(error);
+  } finally {
+    processStream.close();
+  }
+}
 
 export async function runBridge(
   discovery: DiscoveryDocument,
@@ -39,12 +90,40 @@ export async function runBridgeFromDiscovery(
   throw lastError;
 }
 
-async function pipeBridge(
-  socket: import("node:net").Socket,
+async function startFallbackServer(
+  desktopError: NavopError,
   input: Readable,
   output: Writable,
 ): Promise<void> {
+  try {
+    await runBridgeFromServer(undefined, input, output);
+  } catch (error) {
+    const serverMessage = error instanceof Error ? error.message : String(error);
+    throw new NavopError(
+      "runtime_unavailable",
+      `${desktopError.message} Automatic server startup also failed: ${serverMessage}`,
+      { desktopError, serverError: serverMessage },
+    );
+  }
+}
+
+function serverStartupError(error: unknown): NavopError {
+  const message = error instanceof Error ? error.message : String(error);
+  return new NavopError(
+    "runtime_unavailable",
+    `Cannot start navop-server over stdio: ${message}. Ensure @navop/mcp-server is installed or set NAVOP_MCP_SERVER_BINARY to its binary path.`,
+    { cause: message, backend: "server" },
+  );
+}
+
+async function pipeBridge(
+  socket: import("node:stream").Duplex,
+  input: Readable,
+  output: Writable,
+  onClose?: () => void,
+): Promise<void> {
   await new Promise<void>((resolve, reject) => {
+    if (onClose) input.once("end", onClose);
     input.pipe(socket);
     socket.pipe(output);
     socket.once("end", resolve);

@@ -2,15 +2,26 @@ import { readFile } from "node:fs/promises";
 
 import { buildToolArguments } from "./arguments.js";
 import { commandChildren, resolveDomainCommand } from "./catalog.js";
-import { type ErrorCode, McpConnection, NavopError, readDiscovery, resolveDiscoveryPath } from "@navop/client";
+import { type ErrorCode, McpConnection, NavopError, readDiscovery, resolveDiscoveryPath, resolveServerCommand } from "@navop/client";
 import { commandHelp, rootHelp, schemaHelp } from "./help.js";
 import { installSkill, printSkill } from "./skill.js";
 import { clientToolName, resolveAdvertisedToolName, toolGroupId } from "./tool-name.js";
 
 interface GlobalOptions {
   json: boolean;
+  backend: Backend;
   discovery?: string;
   timeoutMs?: number;
+}
+
+type Backend = "auto" | "desktop" | "server";
+type ActiveBackend = Exclude<Backend, "auto">;
+
+interface OpenedConnection {
+  connection: McpConnection;
+  server: unknown;
+  backend: ActiveBackend;
+  discovery: unknown;
 }
 
 const CONNECTION_ATTEMPTS = 5;
@@ -40,7 +51,8 @@ async function domainCommand(args: string[], options: GlobalOptions): Promise<un
   const commandTokens = flagIndex < 0 ? args : args.slice(0, flagIndex);
   let toolArgs = flagIndex < 0 ? [] : args.slice(flagIndex);
   const command = resolveDomainCommand(commandTokens);
-  const connection = await openConnection(options);
+  const opened = await openConnection(options);
+  const connection = opened.connection;
   try {
     const tool = await findTool(connection, command.tool);
     toolArgs = await expandConvenienceArguments(command.tool, toolArgs);
@@ -52,8 +64,16 @@ async function domainCommand(args: string[], options: GlobalOptions): Promise<un
 }
 
 async function status(options: GlobalOptions): Promise<unknown> {
-  const discoveryPath = await resolveDiscoveryPath(options.discovery);
-  const { discovery, connection, server } = await openConnectionAtPath(discoveryPath, options);
+  const opened = await openConnection(options);
+  return readStatus(opened.connection, opened.server, opened.discovery, opened.backend);
+}
+
+async function readStatus(
+  connection: McpConnection,
+  server: unknown,
+  discovery: unknown,
+  backend: ActiveBackend,
+): Promise<unknown> {
   try {
     const tools = await listTools(connection);
     const availableTools = tools.map((tool) => String(tool.name)).sort();
@@ -63,7 +83,8 @@ async function status(options: GlobalOptions): Promise<unknown> {
     const disabledToolGroups = toolGroups.filter((group: any) => group?.enabled === false);
     return {
       running: true,
-      discovery: { path: discoveryPath, app: discovery.app, pid: discovery.pid, host: discovery.host, port: discovery.port, mode: discovery.mode },
+      backend,
+      discovery,
       server,
       toolCount: tools.length,
       permissionMode,
@@ -80,7 +101,8 @@ async function status(options: GlobalOptions): Promise<unknown> {
 
 async function toolCommand(args: string[], options: GlobalOptions): Promise<unknown> {
   const action = args[0];
-  const connection = await openConnection(options);
+  const opened = await openConnection(options);
+  const connection = opened.connection;
   try {
     if (action === "list") return listTools(connection);
     const name = args[1];
@@ -107,9 +129,75 @@ async function skillCommand(args: string[]): Promise<unknown> {
   return { path: await installSkill({ target, scope, force: options.has("force") }) };
 }
 
-async function openConnection(options: GlobalOptions): Promise<McpConnection> {
+async function openConnection(options: GlobalOptions): Promise<OpenedConnection> {
+  if (options.backend === "server") {
+    const opened = await openServerConnection(options);
+    return { ...opened, backend: "server", discovery: null };
+  }
+  if (options.backend === "desktop") return openDesktopConnection(options);
+  try {
+    return await openDesktopConnection(options);
+  } catch (error) {
+    if (!(error instanceof NavopError) || error.code !== "runtime_unavailable") throw error;
+    try {
+      const opened = await openServerConnection(options);
+      return { ...opened, backend: "server", discovery: null };
+    } catch (serverError) {
+      const serverMessage = serverError instanceof Error ? serverError.message : String(serverError);
+      throw new NavopError(
+        "runtime_unavailable",
+        `${error.message} Automatic server startup also failed: ${serverMessage}`,
+        { desktopError: error, serverError: serverMessage },
+      );
+    }
+  }
+}
+
+async function openDesktopConnection(options: GlobalOptions): Promise<OpenedConnection> {
   const discoveryPath = await resolveDiscoveryPath(options.discovery);
-  return (await openConnectionAtPath(discoveryPath, options)).connection;
+  const { discovery, connection, server } = await openConnectionAtPath(discoveryPath, options);
+  return {
+    connection,
+    server,
+    backend: "desktop",
+    discovery: {
+      path: discoveryPath,
+      app: discovery.app,
+      pid: discovery.pid,
+      host: discovery.host,
+      port: discovery.port,
+      mode: discovery.mode,
+    },
+  };
+}
+
+async function openServerConnection(options: GlobalOptions): Promise<{
+  connection: McpConnection;
+  server: unknown;
+}> {
+  const command = await resolveServerCommand(process.env);
+  let connection: McpConnection | undefined;
+  try {
+    connection = await McpConnection.connectProcess(command, {
+      args: ["mcp", "--stdio"],
+      env: process.env,
+      ...timeoutOption(options),
+      initialize: false,
+    });
+    const server = await connection.initialize();
+    return { connection, server };
+  } catch (error) {
+    connection?.close();
+    if (error instanceof NavopError && (error.code === "timeout" || error.code === "protocol_error")) {
+      throw error;
+    }
+    const message = error instanceof Error ? error.message : String(error);
+    throw new NavopError(
+      "runtime_unavailable",
+      `Cannot start navop-server over stdio: ${message}. Ensure @navop/mcp-server is installed and the profile can be unlocked, or set NAVOP_MCP_SERVER_BINARY to its binary path.`,
+      { cause: message, backend: "server" },
+    );
+  }
 }
 
 async function openConnectionAtPath(
@@ -242,15 +330,24 @@ async function callTool(connection: McpConnection, name: string, args: Record<st
 
 function parseGlobalOptions(argv: string[]): { args: string[]; options: GlobalOptions } {
   const args: string[] = [];
-  const options: GlobalOptions = { json: false };
+  const options: GlobalOptions = { json: false, backend: "auto" };
   for (let index = 0; index < argv.length; index += 1) {
     const token = argv[index]!;
     if (token === "--json") options.json = true;
+    else if (token === "--backend") options.backend = parseBackend(requiredValue(argv, ++index, token));
     else if (token === "--discovery") options.discovery = requiredValue(argv, ++index, token);
     else if (token === "--timeout") options.timeoutMs = positiveInteger(requiredValue(argv, ++index, token), token);
     else args.push(token);
   }
+  if (options.backend === "server" && options.discovery !== undefined) {
+    throw new NavopError("invalid_arguments", "--discovery is only valid with --backend desktop");
+  }
   return { args, options };
+}
+
+function parseBackend(value: string): Backend {
+  if (value === "auto" || value === "desktop" || value === "server") return value;
+  throw new NavopError("invalid_arguments", "--backend must be auto, desktop, or server");
 }
 
 async function helpFor(args: string[], options: GlobalOptions): Promise<string> {
@@ -259,7 +356,8 @@ async function helpFor(args: string[], options: GlobalOptions): Promise<string> 
   let command;
   try { command = resolveDomainCommand(path); } catch { return commandHelp(path); }
   try {
-    const connection = await openConnection(options);
+    const opened = await openConnection(options);
+    const connection = opened.connection;
     try {
       const tool = await findTool(connection, command.tool);
       return schemaHelp(path, command.summary, tool.inputSchema ?? {}, command.fixedArguments);
