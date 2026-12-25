@@ -38,7 +38,7 @@ test("the workspace exposes independent CLI and MCP packages", () => {
 test("the bridge tolerates the legacy 0.1.x mcp positional", () => {
   const result = spawnSync(
     process.execPath,
-    [path.resolve("packages/mcp/dist/navop-mcp.js"), "mcp", "--discovery", path.resolve("missing-public-mcp.json")],
+    [path.resolve("packages/mcp/dist/navop-mcp.js"), "mcp", "--backend", "desktop", "--discovery", path.resolve("missing-public-mcp.json")],
     { encoding: "utf8" },
   );
   assert.equal(result.stdout, "");

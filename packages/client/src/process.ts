@@ -48,7 +48,7 @@ export function createProcessStream(
     child.unref();
   }
   function terminate() {
-    if (terminated) return;
+    if (terminated || closed) return;
     terminated = true;
     stream.end();
     child.unref();
