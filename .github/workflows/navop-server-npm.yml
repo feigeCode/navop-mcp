@@ -229,58 +229,16 @@ jobs:
           retention-days: 7
 
   publish:
-    name: Publish npm packages
+    name: Publish via Release
     if: >-
       ${{
         (github.event_name == 'push' && startsWith(github.ref_name, 'navop-server-v')) ||
         (github.event_name == 'workflow_dispatch' && inputs.publish)
       }}
     needs: [validate, build]
-    runs-on: ubuntu-latest
-    environment: npm
-    permissions:
-      contents: read
-      id-token: write
-    steps:
-      - uses: actions/setup-node@v5
-        with:
-          node-version: '20'
-          registry-url: https://registry.npmjs.org
-      - run: npm install --global npm@11
-      - uses: actions/download-artifact@v7
-        with:
-          pattern: navop-mcp-server-*
-          path: ${{ runner.temp }}/navop-npm
-      - name: Verify npm credential and packages
-        shell: bash
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-        run: |
-          set -euo pipefail
-          test -n "$NODE_AUTH_TOKEN" || { echo 'NPM_TOKEN secret is required' >&2; exit 1; }
-          find "$RUNNER_TEMP/navop-npm" -type f -path '*/bin/*' -exec chmod 0755 {} +
-          for package in root darwin-arm64 darwin-x64 linux-x64 linux-arm64 win32-x64 win32-x86; do
-            npm pack --dry-run --json "$RUNNER_TEMP/navop-npm/navop-mcp-server-$package" > /dev/null
-          done
-      - name: Publish platform packages then root
-        shell: bash
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-          NPM_TAG: ${{ needs.validate.outputs.npm_tag }}
-        run: |
-          set -euo pipefail
-          publish_package() {
-            local directory="$1"
-            local name version published
-            name=$(node --print 'require(process.argv[1]).name' "$directory/package.json")
-            version=$(node --print 'require(process.argv[1]).version' "$directory/package.json")
-            if published=$(npm view "$name@$version" version 2>/dev/null) && [[ "$published" == "$version" ]]; then
-              echo "$name@$version already exists; skipping immutable upload"
-              return
-            fi
-            npm publish "$directory" --access public --tag "$NPM_TAG" --provenance
-          }
-          for package in darwin-arm64 darwin-x64 linux-x64 linux-arm64 win32-x64 win32-x86; do
-            publish_package "$RUNNER_TEMP/navop-npm/navop-mcp-server-$package"
-          done
-          publish_package "$RUNNER_TEMP/navop-npm/navop-mcp-server-root"
+    uses: ./.github/workflows/release.yml
+    with:
+      publish_server: true
+      server_npm_tag: ${{ needs.validate.outputs.npm_tag }}
+    secrets:
+      NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

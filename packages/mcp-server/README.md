@@ -111,7 +111,7 @@ node packages/mcp-server/prepare.mjs \
 
 `prepare.mjs` validates package metadata, the exact platform dependency pins, the server `Cargo.toml` version and the source licenses before cleaning the output directory. Staging includes `LICENSE-APACHE` and `NAVOP_LICENSE` at the package root.
 
-Releases are published by the `Navop Server npm` workflow in `navop-mcp`. Manual dispatch accepts a `server_ref` selecting the Navop server source tag, branch, or commit; when omitted, it uses the source tag `v<version>`. For a tag-driven release, create `v<version>` in `feigeCode/navop` for the Rust source and `navop-server-v<version>` in `feigeCode/navop-mcp` to start packaging. The npm package and Cargo package versions must match. Manual dispatch with `publish=false` runs the full build and packaging checks without publishing.
+Releases are built and tested by the `Navop Server npm` workflow in `navop-mcp`. After the six platform artifacts pass validation, publication is delegated to the shared `release.yml` workflow via `workflow_call`; the same file continues to publish `@navop/client`, `@navop/cli`, and `@navop/mcp` independently. Manual dispatch accepts a `server_ref` selecting the Navop server source tag, branch, or commit; when omitted, it uses the source tag `v<version>`. For a tag-driven release, create `v<version>` in `feigeCode/navop` for the Rust source and `navop-server-v<version>` in `feigeCode/navop-mcp` to start packaging. The npm package and Cargo package versions must match. Manual dispatch with `publish=false` runs the full build and packaging checks without publishing.
 
 ## License
 
