@@ -57,7 +57,7 @@ async function domainCommand(args: string[], options: GlobalOptions): Promise<un
     const tool = await findTool(connection, command.tool);
     toolArgs = await expandConvenienceArguments(command.tool, toolArgs);
     const parsed = buildToolArguments(toolArgs, tool.inputSchema ?? {}, command.fixedArguments);
-    return callTool(connection, String(tool.name), parsed);
+    return await callTool(connection, String(tool.name), parsed);
   } finally {
     connection.close();
   }
@@ -104,13 +104,13 @@ async function toolCommand(args: string[], options: GlobalOptions): Promise<unkn
   const opened = await openConnection(options);
   const connection = opened.connection;
   try {
-    if (action === "list") return listTools(connection);
+    if (action === "list") return await listTools(connection);
     const name = args[1];
     if (!name) throw new NavopError("invalid_arguments", `navop tool ${action ?? ""} requires a tool name`);
-    if (action === "schema") return findTool(connection, name);
+    if (action === "schema") return await findTool(connection, name);
     if (action === "call") {
       const tool = await findTool(connection, name);
-      return callTool(connection, String(tool.name), await rawArguments(args.slice(2)));
+      return await callTool(connection, String(tool.name), await rawArguments(args.slice(2)));
     }
     throw new NavopError("invalid_arguments", "Usage: navop tool list|schema <tool>|call <tool>");
   } finally {

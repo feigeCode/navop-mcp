@@ -28,6 +28,8 @@ process.stdin.on("data", (chunk) => {
       result = { protocolVersion: "2025-11-25", capabilities: {}, serverInfo: { name: "fake", version: "1" }, instructions: "permission_mode=deny" };
     } else if (message.method === "tools/list") {
       result = { tools: [{ name: "connections_list", inputSchema: { type: "object" } }] };
+    } else if (message.method === "tools/call") {
+      result = { structuredContent: { connections: [] } };
     }
     process.stdout.write(JSON.stringify({ jsonrpc: "2.0", id: message.id, result }) + "\\n");
   }
@@ -54,6 +56,34 @@ test("server backend starts a stdio server on demand for status", { skip: proces
   assert.equal(response.result.discovery, null);
   assert.deepEqual(response.result.availableTools, ["connections_list"]);
   assert.equal(result.stderr, "");
+});
+
+test("server backend waits for list, schema, and tool responses before closing stdio", { skip: process.platform === "win32" }, () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "navop-server-responses-"));
+  const env = { ...process.env, NAVOP_MCP_SERVER_BINARY: fakeServer(root) };
+
+  const tools = spawnSync(process.execPath, [cli, "tools", "--backend", "server", "--json"], {
+    encoding: "utf8",
+    env,
+  });
+  assert.equal(tools.status, 0, tools.stdout || tools.stderr);
+  assert.equal(JSON.parse(tools.stdout).result[0].name, "connections_list");
+
+  const schema = spawnSync(
+    process.execPath,
+    [cli, "tool", "schema", "connections.list", "--backend", "server", "--json"],
+    { encoding: "utf8", env },
+  );
+  assert.equal(schema.status, 0, schema.stdout || schema.stderr);
+  assert.equal(JSON.parse(schema.stdout).result.name, "connections_list");
+
+  const called = spawnSync(
+    process.execPath,
+    [cli, "connections", "list", "--backend", "server", "--json"],
+    { encoding: "utf8", env },
+  );
+  assert.equal(called.status, 0, called.stdout || called.stderr);
+  assert.deepEqual(JSON.parse(called.stdout), { ok: true, result: { connections: [] } });
 });
 
 test("auto backend starts the server when desktop discovery is unavailable", { skip: process.platform === "win32" }, () => {
