@@ -9,6 +9,17 @@ on:
         description: Release tag to publish
         required: true
         default: v0.2.1
+  workflow_call:
+    inputs:
+      publish_server:
+        type: boolean
+        default: false
+      server_npm_tag:
+        type: string
+        default: ''
+    secrets:
+      NODE_AUTH_TOKEN:
+        required: false
 
 permissions:
   contents: read
@@ -16,6 +27,7 @@ permissions:
 
 jobs:
   publish:
+    if: ${{ github.event_name != 'workflow_call' }}
     runs-on: ubuntu-latest
     environment: npm
     env:
@@ -59,3 +71,61 @@ jobs:
           else
             npm publish --workspace @navop/mcp --access public --provenance
           fi
+
+  publish-server:
+    if: ${{ inputs.publish_server }}
+    runs-on: ubuntu-latest
+    environment: npm
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '20'
+          registry-url: https://registry.npmjs.org
+      - run: npm install --global npm@11
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: navop-mcp-server-*
+          path: ${{ runner.temp }}/navop-npm
+      - name: Verify npm credential and packages
+        id: verify-server-packages
+        shell: bash
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NODE_AUTH_TOKEN }}
+          NPM_TAG: ${{ inputs.server_npm_tag }}
+        run: |
+          set -euo pipefail
+          test -n "$NODE_AUTH_TOKEN" || { echo 'NPM_TOKEN secret is required' >&2; exit 1; }
+          find "$RUNNER_TEMP/navop-npm" -type f -path '*/bin/*' -exec chmod 0755 {} +
+          for package in root darwin-arm64 darwin-x64 linux-x64 linux-arm64 win32-x64 win32-x86; do
+            npm pack --dry-run --json "$RUNNER_TEMP/navop-npm/navop-mcp-server-$package" > /dev/null
+          done
+          if [[ -z "$NPM_TAG" ]]; then
+            version=$(node --print 'require(process.argv[1]).version' "$RUNNER_TEMP/navop-npm/navop-mcp-server-root/package.json")
+            if [[ "$version" == *-* ]]; then NPM_TAG=beta; else NPM_TAG=latest; fi
+          fi
+          echo "npm_tag=$NPM_TAG" >> "$GITHUB_OUTPUT"
+      - name: Publish platform packages then root
+        shell: bash
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NODE_AUTH_TOKEN }}
+          NPM_TAG: ${{ steps.verify-server-packages.outputs.npm_tag }}
+        run: |
+          set -euo pipefail
+          publish_package() {
+            local directory="$1"
+            local name version published
+            name=$(node --print 'require(process.argv[1]).name' "$directory/package.json")
+            version=$(node --print 'require(process.argv[1]).version' "$directory/package.json")
+            if published=$(npm view "$name@$version" version 2>/dev/null) && [[ "$published" == "$version" ]]; then
+              echo "$name@$version already exists; skipping immutable upload"
+              return
+            fi
+            npm publish "$directory" --access public --tag "$NPM_TAG" --provenance
+          }
+          for package in darwin-arm64 darwin-x64 linux-x64 linux-arm64 win32-x64 win32-x86; do
+            publish_package "$RUNNER_TEMP/navop-npm/navop-mcp-server-$package"
+          done
+          publish_package "$RUNNER_TEMP/navop-npm/navop-mcp-server-root"

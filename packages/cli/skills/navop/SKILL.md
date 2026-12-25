@@ -1,13 +1,13 @@
 ---
 name: navop
-description: Use terminal commands to discover and operate resources exposed by a running Navop desktop application through its host-authoritative Public MCP runtime.
+description: Use terminal commands to discover and operate resources exposed by a running Navop desktop application or an on-demand navop-server through the selected host's authoritative MCP runtime.
 ---
 
 # Navop
 
 Use this Skill when an AI Agent needs to operate Navop resources from a terminal. It keeps a compact workflow in context and loads command help or live schemas only when needed, so the Agent does not carry the complete Navop tool catalog in every turn. This can reduce repeated tool-definition tokens and other context overhead; the amount depends on the client and the number of exposed tools.
 
-The CLI still connects internally to Navop's authenticated loopback Public MCP runtime. Navop remains authoritative for Tool Exposure, permissions, approvals, resource IDs, sessions, results, and audit records. The CLI does not implement SSH, SFTP, terminal, database, Redis, or MongoDB business logic.
+The selected host remains authoritative for Tool Exposure, permissions, approvals, resource IDs, sessions, results, and audit records. Desktop connections use Navop's authenticated loopback Public MCP runtime; on-demand server commands use a stdio child process. The CLI does not implement SSH, SFTP, terminal, database, Redis, or MongoDB business logic.
 
 The Navop CLI must be installed globally before this Skill can operate resources. Check the command, and install the latest client when it is missing:
 
@@ -23,14 +23,37 @@ Every Agent-initiated command must include `--json`. Start with:
 navop status --json
 ```
 
-Read the status result before choosing a tool:
+## Select a backend
 
-- If Public MCP is unavailable, ask the user to start Navop and enable **Settings > General > MCP > MCP Server**.
-- Inspect `permissionMode`, `availableTools`, `toolGroups`, `disabledToolGroups`, and `guidance`.
-- Treat the running host's `tools/list` response and `navop.runtime_status` result as authoritative. The npm package and this Skill do not define the host's complete tool set.
-- If a tool is unavailable, report its exact name and host-reported tool-group state. Ask the user to enable that group under the returned `settingsPath` and open the required connection or session.
-- `deny` blocks mutations. `ask` requires approval in Navop. `allow` runs mutations automatically, but still requires clear user intent for destructive actions.
-- Never claim a capability is enabled merely because the CLI has a convenience command; the live `availableTools` list is authoritative.
+The default is `--backend auto`:
+
+- A live desktop MCP endpoint takes precedence.
+- If desktop discovery/runtime is unavailable, the CLI starts `navop-server mcp --stdio` for the command and cleans up the child process afterward.
+- A successful desktop connection, tool error, permission rejection, or protocol error never falls back to another backend.
+
+Read `result.backend` in the status response:
+
+- `desktop` means discovery is being used. Inspect the returned discovery metadata.
+- `server` means an on-demand stdio server handled the command. `discovery: null` is expected and is not an error.
+- Inspect `permissionMode`, `availableTools`, `toolGroups`, `disabledToolGroups`, and `guidance`; desktop and headless server policies and available tools may differ.
+
+If automatic startup fails, do not assume that the desktop app must be started. Check that the native server is installed and its profile can be unlocked. Replace `<version>` with a published version compatible with the current Navop profile; do not assume `latest` exists:
+
+```bash
+navop-server --version
+npm install -g @navop/mcp-server@<version>
+```
+
+Alternatively, ask the user to start Navop and enable **Settings > General > MCP > MCP Server**. Use `--backend desktop` only when the desktop host is explicitly required. Set `NAVOP_MCP_SERVER_BINARY` when the native binary is outside the normal installation or PATH resolution.
+
+Explicit overrides remain available:
+
+```bash
+navop status --backend desktop --json
+navop status --backend server --json
+```
+
+Use `--backend desktop --discovery <path>` when the user supplies an explicit desktop endpoint and desktop mode is required. `--discovery` is also accepted in auto mode, but an unavailable desktop endpoint can still fall back to the server. On-demand commands use a fresh server process; when tracked background jobs must be shared across commands, use `navop-server serve` and the generated discovery file instead.
 
 Discover the current client and available command surface when needed:
 
@@ -41,6 +64,10 @@ navop tool schema <tool-name> --json
 navop db query --help
 navop db exec --help
 ```
+
+Treat the selected host's `tools/list` response and any `navop.runtime_status` result as authoritative. The npm package and this Skill do not define the host's complete tool set. A convenience command does not imply that its tool exists on the selected host. If a tool is unavailable, report its exact name and host-reported state; use the live settings guidance or server configuration instead of guessing permissions.
+
+`deny` blocks mutations. `ask` requires approval in Navop. `allow` runs mutations automatically, but still requires clear user intent for destructive actions. Never work around a denial or a connection-specific AI permission rule.
 
 Prefer a domain command whenever `navop --help` exposes one for the requested operation. Domain commands are the normal Agent interface; `tool call` is a low-level fallback, not the default. Use the command's help and validate its flags against the live schema.
 
