@@ -27,7 +27,7 @@ permissions:
 
 jobs:
   publish:
-    if: ${{ !inputs.publish_server }}
+    if: ${{ github.event_name != 'workflow_call' }}
     runs-on: ubuntu-latest
     environment: npm
     env:
@@ -90,6 +90,7 @@ jobs:
           pattern: navop-mcp-server-*
           path: ${{ runner.temp }}/navop-npm
       - name: Verify npm credential and packages
+        id: verify-server-packages
         shell: bash
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NODE_AUTH_TOKEN }}
@@ -103,13 +104,14 @@ jobs:
           done
           if [[ -z "$NPM_TAG" ]]; then
             version=$(node --print 'require(process.argv[1]).version' "$RUNNER_TEMP/navop-npm/navop-mcp-server-root/package.json")
-            if [[ "$version" == *-* ]]; then echo "NPM_TAG=beta" >> "$GITHUB_ENV"; else echo "NPM_TAG=latest" >> "$GITHUB_ENV"; fi
+            if [[ "$version" == *-* ]]; then NPM_TAG=beta; else NPM_TAG=latest; fi
           fi
+          echo "npm_tag=$NPM_TAG" >> "$GITHUB_OUTPUT"
       - name: Publish platform packages then root
         shell: bash
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NODE_AUTH_TOKEN }}
-          NPM_TAG: ${{ inputs.server_npm_tag }}
+          NPM_TAG: ${{ steps.verify-server-packages.outputs.npm_tag }}
         run: |
           set -euo pipefail
           publish_package() {

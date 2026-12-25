@@ -37,11 +37,11 @@ Read `result.backend` in the status response:
 - `server` means an on-demand stdio server handled the command. `discovery: null` is expected and is not an error.
 - Inspect `permissionMode`, `availableTools`, `toolGroups`, `disabledToolGroups`, and `guidance`; desktop and headless server policies and available tools may differ.
 
-If automatic startup fails, do not assume that the desktop app must be started. Check that the native server is installed and its profile can be unlocked:
+If automatic startup fails, do not assume that the desktop app must be started. Check that the native server is installed and its profile can be unlocked. Replace `<version>` with a published version compatible with the current Navop profile; do not assume `latest` exists:
 
 ```bash
 navop-server --version
-npm install -g @navop/mcp-server@latest
+npm install -g @navop/mcp-server@<version>
 ```
 
 Alternatively, ask the user to start Navop and enable **Settings > General > MCP > MCP Server**. Use `--backend desktop` only when the desktop host is explicitly required. Set `NAVOP_MCP_SERVER_BINARY` when the native binary is outside the normal installation or PATH resolution.
@@ -53,7 +53,7 @@ navop status --backend desktop --json
 navop status --backend server --json
 ```
 
-Use `--discovery <path>` for an explicit desktop endpoint. On-demand commands use a fresh server process; when tracked background jobs must be shared across commands, use `navop-server serve` and the generated discovery file instead.
+Use `--backend desktop --discovery <path>` when the user supplies an explicit desktop endpoint and desktop mode is required. `--discovery` is also accepted in auto mode, but an unavailable desktop endpoint can still fall back to the server. On-demand commands use a fresh server process; when tracked background jobs must be shared across commands, use `navop-server serve` and the generated discovery file instead.
 
 Discover the current client and available command surface when needed:
 
