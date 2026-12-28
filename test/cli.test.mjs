@@ -31,13 +31,14 @@ test("the workspace exposes independent CLI and MCP packages", () => {
   assert.equal(cliVersion.trim(), cliPackage.version);
   assert.equal(bridgeVersion.trim(), mcpPackage.version);
   const output = execFileSync(process.execPath, [path.resolve("packages/mcp/dist/navop-mcp.js"), "--help"], { encoding: "utf8" });
-  assert.equal(output, "Usage: navop-mcp [--discovery <path>]\n");
+  assert.match(output, /Usage: navop-mcp \[--backend <mode>\] \[--discovery <path>\]/);
+  assert.match(output, /auto \(default\)/);
 });
 
 test("the bridge tolerates the legacy 0.1.x mcp positional", () => {
   const result = spawnSync(
     process.execPath,
-    [path.resolve("packages/mcp/dist/navop-mcp.js"), "mcp", "--discovery", path.resolve("missing-public-mcp.json")],
+    [path.resolve("packages/mcp/dist/navop-mcp.js"), "mcp", "--backend", "desktop", "--discovery", path.resolve("missing-public-mcp.json")],
     { encoding: "utf8" },
   );
   assert.equal(result.stdout, "");

@@ -10,11 +10,11 @@
     "node": ">=20"
   },
   "scripts": {
-    "build": "npm run build --workspace @navop/client && npm run build --workspace @navop/cli && npm run build --workspace @navop/mcp",
+    "build": "npm run build --workspace @navop/client && npm run build --workspace @navop/cli && npm run build --workspace @navop/mcp && npm run build --workspace @navop/mcp-server",
     "typecheck": "tsc --noEmit",
-    "test": "npm run build && node --test test/*.test.mjs",
-    "check": "npm run build && npm run typecheck && node --test test/*.test.mjs",
-    "pack:dry-run": "npm pack --dry-run --workspace @navop/client && npm pack --dry-run --workspace @navop/cli && npm pack --dry-run --workspace @navop/mcp"
+    "test": "npm run build && node --test test/*.test.mjs && npm test --workspace @navop/mcp-server",
+    "check": "npm run build && npm run typecheck && node --test test/*.test.mjs && npm test --workspace @navop/mcp-server",
+    "pack:dry-run": "npm pack --dry-run --workspace @navop/client && npm pack --dry-run --workspace @navop/cli && npm pack --dry-run --workspace @navop/mcp && npm pack --dry-run --workspace @navop/mcp-server"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",

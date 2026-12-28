@@ -12,6 +12,13 @@ test("skill has stable frontmatter and installs without silent overwrite", async
   assert.match(text, /Agent.*--json/s);
   assert.match(text, /npm install -g @navop\/cli@latest/);
   assert.match(text, /navop status --json/);
+  assert.match(text, /--backend auto/);
+  assert.match(text, /navop-server/);
+  assert.match(text, /NAVOP_MCP_SERVER_BINARY/);
+  assert.match(text, /@navop\/mcp-server@<version>/);
+  assert.match(text, /--backend desktop --discovery <path>/);
+  assert.match(text, /result\.backend/);
+  assert.match(text, /discovery.*null/);
   assert.match(text, /navop db query --help/);
   assert.match(text, /navop db exec --help/);
   assert.match(text, /Read-only statements use `navop db query`/);
@@ -38,6 +45,11 @@ test("skill has stable frontmatter and installs without silent overwrite", async
   const installed = await installSkill({ target: "codex", scope: "user", home, cwd: home, force: false });
   assert.equal(installed, path.join(home, ".codex", "skills", "navop"));
   assert.match(await readFile(path.join(installed, "SKILL.md"), "utf8"), /name: navop/);
+  const errors = await readFile(path.resolve("packages/cli/skills/navop/references/errors.md"), "utf8");
+  assert.match(errors, /NAVOP_MCP_SERVER_BINARY/);
+  assert.match(errors, /`10`: approval timed out/);
+  assert.match(errors, /navop status --json/);
+  assert.match(errors, /server/);
   await assert.rejects(
     installSkill({ target: "codex", scope: "user", home, cwd: home, force: false }),
     (error) => error.code === "skill_exists",

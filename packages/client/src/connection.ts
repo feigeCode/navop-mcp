@@ -1,7 +1,9 @@
 import net from "node:net";
+import { Duplex } from "node:stream";
 
 import type { DiscoveryDocument } from "./discovery.js";
 import { NavopError } from "./errors.js";
+import { createProcessStream, type ProcessStreamOptions } from "./process.js";
 import { PACKAGE_VERSION } from "./version.js";
 
 /// How long a single MCP request may take before the client gives up. Kept
@@ -18,13 +20,22 @@ interface PendingRequest {
   timer: NodeJS.Timeout;
 }
 
+export interface ProcessConnectionOptions extends ProcessStreamOptions {
+  initialize?: boolean;
+  timeoutMs?: number;
+}
+
 export class McpConnection {
   private buffer = "";
   private nextId = 1;
   private closed = false;
   private readonly pending = new Map<number, PendingRequest>();
 
-  private constructor(private readonly socket: net.Socket, private readonly timeoutMs: number) {
+  private constructor(
+    private readonly socket: Duplex,
+    private readonly timeoutMs: number,
+    private closeHandler?: () => void,
+  ) {
     socket.setEncoding("utf8");
     socket.on("data", (chunk: string) => this.receive(chunk));
     socket.on("error", (error) => this.failAll(new NavopError("connection_closed", error.message)));
@@ -46,6 +57,25 @@ export class McpConnection {
       }
     }
     return connection;
+  }
+
+  static async connectProcess(
+    command: string,
+    options: ProcessConnectionOptions = {},
+  ): Promise<McpConnection> {
+    const process = createProcessStream(command, options);
+    const connection = new McpConnection(
+      process.stream,
+      options.timeoutMs ?? DEFAULT_REQUEST_TIMEOUT_MS,
+      process.close,
+    );
+    try {
+      if (options.initialize !== false) await connection.initialize();
+      return connection;
+    } catch (error) {
+      connection.close();
+      throw error;
+    }
   }
 
   async initialize(): Promise<unknown> {
@@ -77,6 +107,9 @@ export class McpConnection {
 
   close(): void {
     this.socket.end();
+    const handler = this.closeHandler;
+    this.closeHandler = undefined;
+    handler?.();
   }
 
   private write(message: unknown): void {

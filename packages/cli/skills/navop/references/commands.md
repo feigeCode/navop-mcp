@@ -1,6 +1,6 @@
 # Dynamic command discovery
 
-All Agent calls include `--json`. Add `--discovery <path>` only when the user or host supplies an explicit discovery file.
+All Agent calls include `--json`. The default `--backend auto` uses a live desktop endpoint first and otherwise starts an on-demand `navop-server`. Add `--backend desktop` or `--backend server` only when the user explicitly requires one host. Add `--discovery <path>` only when the user or host supplies an explicit desktop discovery file. Set `NAVOP_MCP_SERVER_BINARY` for a custom native server binary.
 
 The running Navop host is authoritative for tool names, descriptions, annotations, and input schemas:
 

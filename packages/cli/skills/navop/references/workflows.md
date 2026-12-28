@@ -2,8 +2,8 @@
 
 ## Discover a target
 
-1. Run `navop status --json`.
-2. Run `navop tool list --json` and identify a host-provided read-only resource or session discovery tool.
+1. Run `navop status --json` and inspect `result.backend`. A server backend with `discovery: null` is valid.
+2. Run `navop tool list --json` and identify a host-provided read-only resource or session discovery tool. Do not assume desktop-only terminal/session tools exist on the server.
 3. Run `navop tool schema <tool-name> --json`.
 4. Call that discovery tool and use only an ID returned by Navop.
 

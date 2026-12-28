@@ -1,0 +1,48 @@
+{
+  "name": "@navop/mcp-server",
+  "version": "0.29.0-beta.2",
+  "description": "Node launcher for the standalone Navop MCP server (navop-server)",
+  "type": "module",
+  "license": "Apache-2.0 AND LicenseRef-Navop",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/feigeCode/navop-mcp.git",
+    "directory": "packages/mcp-server"
+  },
+  "bin": {
+    "navop-server": "dist/navop-mcp-server.js"
+  },
+  "exports": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE-APACHE",
+    "NAVOP_LICENSE"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsup src/navop-mcp-server.ts src/index.ts --format esm --platform node --target node20 --clean --sourcemap --dts",
+    "test": "npm run build && node --test test/*.test.js",
+    "sync-version": "node sync-version.mjs"
+  },
+  "optionalDependencies": {
+    "@navop/mcp-server-darwin-arm64": "0.29.0-beta.2",
+    "@navop/mcp-server-darwin-x64": "0.29.0-beta.2",
+    "@navop/mcp-server-linux-arm64": "0.29.0-beta.2",
+    "@navop/mcp-server-linux-x64": "0.29.0-beta.2",
+    "@navop/mcp-server-win32-x64": "0.29.0-beta.2",
+    "@navop/mcp-server-win32-x86": "0.29.0-beta.2"
+  },
+  "keywords": [
+    "navop",
+    "mcp",
+    "server",
+    "stdio"
+  ]
+}
