@@ -39,8 +39,8 @@ Provision a private key file, then create the shared profile and import a connec
 
 ```sh
 export NAVOP_MASTER_KEY_FILE=/run/secrets/navop-master-key
-npx -y @navop/mcp-server@0.29.0-beta.2 init
-npx -y @navop/mcp-server@0.29.0-beta.2 connections import ./connection.json
+npx -y @navop/mcp-server@0.29.0 init
+npx -y @navop/mcp-server@0.29.0 connections import ./connection.json
 ```
 
 This creates a Navop-compatible profile in the normal default location. A desktop app installed later can open it with the same master password. Keep the key file available to the MCP client through `env`, as shown below.
@@ -53,14 +53,14 @@ Always pin an exact version and keep these versions identical:
 - every `@navop/mcp-server-<platform>` optional dependency (pinned to the exact version, never a range);
 - the Navop version that created or last migrated the shared profile (the server fails on a migration-set mismatch).
 
-Do not use `latest` in MCP client configuration. Example for `0.29.0-beta.2`:
+Do not use `latest` in MCP client configuration. Example for `0.29.0`:
 
 ```json
 {
   "mcpServers": {
     "navop-server": {
       "command": "npx",
-      "args": ["-y", "@navop/mcp-server@0.29.0-beta.2"],
+      "args": ["-y", "@navop/mcp-server@0.29.0"],
       "env": {
         "NAVOP_MASTER_KEY_FILE": "/run/secrets/navop-master-key"
       }
@@ -74,7 +74,7 @@ No arguments are needed in the MCP config: the launcher defaults to `mcp --stdio
 For a fixed global installation:
 
 ```sh
-npm install --global @navop/mcp-server@0.29.0-beta.2
+npm install --global @navop/mcp-server@0.29.0
 navop-server                                   # defaults to mcp --stdio
 navop-server --data-dir /srv/navop init
 navop-server connections list
@@ -93,7 +93,7 @@ npm run build --workspace @navop/mcp-server
 npm test --workspace @navop/mcp-server
 
 # Keep root, platform packages and optionalDependencies on one exact version:
-node packages/mcp-server/sync-version.mjs 0.29.0-beta.2
+node packages/mcp-server/sync-version.mjs 0.29.0
 
 # Stage a publishable platform package with the built Rust binary:
 node packages/mcp-server/prepare.mjs \

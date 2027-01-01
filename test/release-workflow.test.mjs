@@ -30,3 +30,11 @@ test("server builds reuse the shared Release workflow for publication", () => {
   assert.ok(release.includes('echo "npm_tag=$NPM_TAG" >> "$GITHUB_OUTPUT"'));
   assert.ok(release.includes('NPM_TAG: ${{ steps.verify-server-packages.outputs.npm_tag }}'));
 });
+
+test("release installs do not require unpublished optional platform packages", () => {
+  for (const name of ["ci.yml", "release.yml", "navop-server-npm.yml"]) {
+    const contents = workflow(name);
+    assert.doesNotMatch(contents, /npm ci(?:\s|$)/, name);
+    assert.match(contents, /npm install --ignore-scripts(?! --omit=optional)/, name);
+  }
+});

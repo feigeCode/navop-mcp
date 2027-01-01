@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 
 export const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 export const isWindows = process.platform === "win32";
-export const VERSION = "0.29.0-beta.2";
+export const VERSION = readJson(path.join(packageRoot, "package.json")).version;
 export const APACHE_TEXT = "Apache License 2.0\n";
 export const NAVOP_TEXT = "Navop License\n";
 

@@ -40,7 +40,7 @@ jobs:
           registry-url: https://registry.npmjs.org
           cache: npm
       - run: npm install --global npm@11
-      - run: npm ci
+      - run: npm install --ignore-scripts
       - run: npm run check
       - name: Verify release tag matches workspace package versions
         run: |
