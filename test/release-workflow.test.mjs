@@ -49,3 +49,11 @@ test("server e2e builds the CLI and MCP entry points it executes", () => {
   assert.match(stage, /^          npm run build$/m);
   assert.ok(contents.includes("packages/mcp-server/dist/navop-mcp-server.js"));
 });
+
+test("platform package inspection uses Bash for RUNNER_TEMP paths", () => {
+  const contents = workflow("navop-server-npm.yml");
+  assert.match(
+    contents,
+    /      - name: Verify staged platform package\n        shell: bash\n        run: npm pack --dry-run --json /,
+  );
+});
