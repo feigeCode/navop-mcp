@@ -1,6 +1,6 @@
 {
   "name": "@navop/mcp-server-darwin-arm64",
-  "version": "0.29.0-beta.2",
+  "version": "0.29.0",
   "description": "navop-server binary for macOS arm64",
   "license": "Apache-2.0 AND LicenseRef-Navop",
   "repository": {
