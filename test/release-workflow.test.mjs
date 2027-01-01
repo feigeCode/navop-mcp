@@ -38,3 +38,14 @@ test("release installs do not require unpublished optional platform packages", (
     assert.match(contents, /npm install --ignore-scripts(?! --omit=optional)/, name);
   }
 });
+
+test("server e2e builds the CLI and MCP entry points it executes", () => {
+  const contents = workflow("navop-server-npm.yml");
+  const stage = contents.slice(
+    contents.indexOf("      - name: Stage npm packages"),
+    contents.indexOf("      - name: Test real npm launcher and Rust stdio"),
+  );
+
+  assert.match(stage, /^          npm run build$/m);
+  assert.ok(contents.includes("packages/mcp-server/dist/navop-mcp-server.js"));
+});
