@@ -193,7 +193,7 @@ jobs:
           suffix=''
           if [[ '${{ runner.os }}' == Windows ]]; then suffix='.exe'; fi
           binary="navop-source/target/${{ matrix.target }}/release/navop-server${suffix}"
-          npm run build --workspace @navop/mcp-server
+          npm run build
           node packages/mcp-server/prepare.mjs --platform root --server-root navop-source --output "$RUNNER_TEMP/navop-npm/root"
           node packages/mcp-server/prepare.mjs --platform '${{ matrix.platform }}' --server-root navop-source --binary "$binary" --output "$RUNNER_TEMP/navop-npm/${{ matrix.platform }}"
           echo "NAVOP_TEST_BINARY=$binary" >> "$GITHUB_ENV"
