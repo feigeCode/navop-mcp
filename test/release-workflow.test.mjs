@@ -24,11 +24,20 @@ test("server builds reuse the shared Release workflow for publication", () => {
   assert.match(release, /workflow_call:/);
   assert.match(release, /publish-server:/);
   assert.match(release, /inputs\.publish_server/);
-  assert.match(release, /npm publish/);
+  assert.match(release, /npm stage publish/);
   assert.match(release, /if: \$\{\{ !inputs\.publish_server \}\}/);
   assert.match(release, /id: verify-server-packages/);
   assert.ok(release.includes('echo "npm_tag=$NPM_TAG" >> "$GITHUB_OUTPUT"'));
   assert.ok(release.includes('NPM_TAG: ${{ steps.verify-server-packages.outputs.npm_tag }}'));
+});
+
+test("package publication uses staged publishing with human approval", () => {
+  const release = workflow("release.yml");
+  const publish = release.slice(release.indexOf("  publish:\n"), release.indexOf("  publish-server:\n"));
+
+  assert.match(publish, /node-version: '24'/);
+  assert.doesNotMatch(publish, /npm publish/);
+  assert.equal(publish.match(/npm stage publish/g)?.length, 3);
 });
 
 test("server publication uses staged publishing with human approval", () => {
