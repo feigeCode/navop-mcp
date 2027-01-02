@@ -31,6 +31,15 @@ test("server builds reuse the shared Release workflow for publication", () => {
   assert.ok(release.includes('NPM_TAG: ${{ steps.verify-server-packages.outputs.npm_tag }}'));
 });
 
+test("server publication uses staged publishing with human approval", () => {
+  const release = workflow("release.yml");
+  const server = release.slice(release.indexOf("  publish-server:\n"));
+
+  assert.match(server, /node-version: '24'/);
+  assert.match(server, /npm stage publish "\$directory" --access public --tag "\$NPM_TAG" --provenance/);
+  assert.doesNotMatch(server, /npm publish "\$directory"/);
+});
+
 test("release installs do not require unpublished optional platform packages", () => {
   for (const name of ["ci.yml", "release.yml", "navop-server-npm.yml"]) {
     const contents = workflow(name);
