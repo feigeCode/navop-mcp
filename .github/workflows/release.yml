@@ -27,7 +27,7 @@ permissions:
 
 jobs:
   publish:
-    if: ${{ github.event_name != 'workflow_call' }}
+    if: ${{ !inputs.publish_server }}
     runs-on: ubuntu-latest
     environment: npm
     env:

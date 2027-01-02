@@ -25,7 +25,7 @@ test("server builds reuse the shared Release workflow for publication", () => {
   assert.match(release, /publish-server:/);
   assert.match(release, /inputs\.publish_server/);
   assert.match(release, /npm publish/);
-  assert.match(release, /github\.event_name != 'workflow_call'/);
+  assert.match(release, /if: \$\{\{ !inputs\.publish_server \}\}/);
   assert.match(release, /id: verify-server-packages/);
   assert.ok(release.includes('echo "npm_tag=$NPM_TAG" >> "$GITHUB_OUTPUT"'));
   assert.ok(release.includes('NPM_TAG: ${{ steps.verify-server-packages.outputs.npm_tag }}'));
